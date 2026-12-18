@@ -169,6 +169,12 @@
   .caja .fl .vl{font-size:20px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;
                 font-variant-numeric:tabular-nums}
   .caja .fl .vl small{font-size:11.5px;color:var(--ink-muted);font-weight:400;margin-left:5px}
+  /* filas de detalle debajo de un total (p. ej. Meta y Google) */
+  .caja .fl.con-sub{border-bottom:none;padding-bottom:4px}
+  .caja .fl.sub{padding:3px 0 3px 12px;border-bottom:none}
+  .caja .fl.sub.ult{border-bottom:1px solid var(--grid);padding-bottom:10px}
+  .caja .fl.sub .et{font-size:12px;color:var(--ink-muted)}
+  .caja .fl.sub .vl{font-size:14px;font-weight:500}
   .caja .pieb{margin-top:auto;padding-top:12px}
   .caja .pieb .split{height:7px;margin:0}
   .caja .pieb .ext{display:flex;justify-content:space-between;gap:10px;margin-top:7px;
@@ -571,8 +577,12 @@ let CLIENTES = {
      1) por el RÓTULO del nombre de la campaña (gana siempre)
      2) si ningún rótulo matchea, por el objetivo de la API
    Editá estas dos tablas y cambia todo el tablero.                      */
+/* Captación de leads en Meta = sólo las campañas de clientes potenciales que
+   mandan a la web. Las de formulario de Instagram/Facebook no cuentan, y
+   ninguna campaña cuenta sólo por tener objetivo de clientes potenciales. */
 const REGLA_ROTULO = [
-  { rotulo:/mensajes?\s*wa\b|whatsapp/i,          evento:"onsite_conversion.total_messaging_connection", etiqueta:"Conversaciones iniciadas", lead:false },
+  { rotulo:/formulario/i,                          evento:"onsite_conversion.lead_grabbed",                  etiqueta:"Clientes potenciales (formulario)", lead:false },
+  { rotulo:/mensajes?\s*(a\s*)?wa\b|whatsapp/i,     evento:"onsite_conversion.total_messaging_connection", etiqueta:"Conversaciones iniciadas", lead:false },
   { rotulo:/clientes?\s*potenciales|\bleads?\b/i, evento:"offsite_conversion.fb_pixel_lead",             etiqueta:"Clientes potenciales",     lead:true  },
   { rotulo:/visitas?\s*al\s*perfil/i,             evento:"link_click",                                   etiqueta:"Visitas al perfil",        lead:false },
   { rotulo:/tr[áa]fico|landing|\bweb\b/i,         evento:"link_click",                                   etiqueta:"Clics en el enlace",       lead:false },
@@ -581,7 +591,7 @@ const REGLA_ROTULO = [
   { rotulo:/ventas?|compras?/i,                   evento:"offsite_conversion.fb_pixel_purchase",         etiqueta:"Compras",                  lead:false }
 ];
 const REGLA_OBJETIVO = {
-  OUTCOME_LEADS:      { evento:"offsite_conversion.fb_pixel_lead",             etiqueta:"Clientes potenciales",     lead:true  },
+  OUTCOME_LEADS:      { evento:"offsite_conversion.fb_pixel_lead",             etiqueta:"Clientes potenciales",     lead:false },
   OUTCOME_ENGAGEMENT: { evento:"onsite_conversion.total_messaging_connection", etiqueta:"Interacciones",            lead:false },
   OUTCOME_TRAFFIC:    { evento:"link_click",                                   etiqueta:"Clics en el enlace",       lead:false },
   OUTCOME_SALES:      { evento:"offsite_conversion.fb_pixel_purchase",         etiqueta:"Compras",                  lead:false },
@@ -1081,9 +1091,12 @@ function renderLeads(){
 
   const pub = [{n:"Meta", v:sum(meta), c:"var(--s2)"}, {n:"Google", v:sum(goo), c:"var(--s1)"}];
   const inv = [{n:"Google", v:invGoo, c:"var(--s1)"}, {n:"Meta", v:invMet, c:"var(--s2)"}];
-  const invTot = invComp + invNoComp;
+  /* Total = todo Meta (las dos cuentas) + todo Google.
+     Captación = todo Google + en Meta sólo las campañas de leads a la web. */
+  const invMetTot = invMet + invNoComp;
+  const invTot = invGoo + invMetTot;
   const invT = [{n:"Google", v:invGoo, c:"var(--s1)"},
-                {n:"Meta · leads", v:invMet, c:"var(--s2)"},
+                {n:"Meta · leads web", v:invMet, c:"var(--s2)"},
                 {n:"Meta · otros objetivos", v:invNoComp, c:"var(--s2-sec)"}];
   /* igual que pie(), pero el valor es plata */
   const pie2 = partes => partes.filter(p=>p.v>0)
@@ -1123,22 +1136,29 @@ function renderLeads(){
 
     <div class="caja" style="--ac:var(--s2-sec)">
       <div class="cab"><i class="ch"></i><span class="tit">Inversión publicitaria</span><span class="ctx">en qué se fue la plata</span></div>
-      <div class="fl"><span class="et">Total del período</span><span class="vl">${money(invTot)}</span></div>
-      <div class="fl"><span class="et">A captación de leads</span>
+      <div class="fl con-sub"><span class="et">Total del período</span><span class="vl">${money(invTot)}</span></div>
+      <div class="fl sub"><span class="et">Meta</span>
+        <span class="vl">${money(invMetTot)}<small>${pct1(safeDiv(invMetTot,invTot)*100)}</small></span></div>
+      <div class="fl sub ult"><span class="et">Google</span>
+        <span class="vl">${money(invGoo)}<small>${pct1(safeDiv(invGoo,invTot)*100)}</small></span></div>
+      <div class="fl con-sub"><span class="et">Captación de leads</span>
         <span class="vl">${money(invComp)}<small>${pct1(safeDiv(invComp,invTot)*100)}</small></span></div>
-      <div class="fl"><span class="et">Otros objetivos</span>
+      <div class="fl sub"><span class="et">Google</span><span class="vl">${money(invGoo)}</span></div>
+      <div class="fl sub ult"><span class="et">Meta · leads a la web</span><span class="vl">${money(invMet)}</span></div>
+      <div class="fl"><span class="et">Otros objetivos de Meta</span>
         <span class="vl">${money(invNoComp)}<small>${pct1(safeDiv(invNoComp,invTot)*100)}</small></span></div>
       <div class="pieb">${barra(invT)}
-        ${extremos(`A leads ${money(invComp)}`, `Otros ${money(invNoComp)}`)}</div>
+        ${extremos(`Captación ${money(invComp)}`, `Otros ${money(invNoComp)}`)}</div>
     </div>
 
     <div class="piepanel"><details class="despl"><summary>Qué significa cada número</summary>
       <div class="note"><b>Orgánico:</b> llegó por buscadores, redes o sitios que nos enlazan, sin pauta paga.
       <b>Directo:</b> escribió la dirección del sitio, entró desde un favorito o desde un enlace sin etiquetar.
       <b>Costo por lead general</b> divide la inversión computada por todos los leads; <b>solo campañas</b>,
-      únicamente por los que llegaron de pauta. La <b>inversión computada</b> es la de las campañas cuyo
-      resultado es un lead medible: el resto se gastó en objetivos que ocurren fuera del sitio y por eso
-      no se divide por ningún lead.</div></details></div>`;
+      únicamente por los que llegaron de pauta. La <b>inversión computada</b> es la de captación de leads:
+      todo Google más, en Meta, sólo las campañas de clientes potenciales que mandan a la web (las de
+      formulario de Instagram no cuentan). El resto se gastó en otros objetivos y no se divide por ningún
+      lead. La <b>inversión publicitaria</b> suma las dos cuentas de Meta de Lynk &amp; Co y Google.</div></details></div>`;
 
   const excl = DATA.meta.campanas.filter(c=>!c.lead)
     .map(c=>`${esc((c.resultado||"").toLowerCase())} (${esc(nomCorto(c.nombre))})`).join(" y ");
